@@ -31,16 +31,24 @@ function useSuggestions() {
     if (!q || q.length < 2) { setItems([]); return }
     timer.current = setTimeout(async () => {
       try {
-        const url = `${NOMINATIM}?q=${encodeURIComponent(q)}&format=json&limit=5&addressdetails=1`
+        const url = `${NOMINATIM}?q=${encodeURIComponent(q)}&format=json&limit=6&addressdetails=1&namedetails=1`
         const res = await fetch(url, { headers: { 'Accept-Language': 'en' } })
         const data = await res.json()
-        setItems(data.map((r) => ({
-          label: r.display_name,
-          short: [r.address?.house_number, r.address?.road, r.address?.city || r.address?.town || r.address?.village]
-            .filter(Boolean).join(' '),
-          lat: parseFloat(r.lat),
-          lng: parseFloat(r.lon),
-        })))
+        setItems(data.map((r) => {
+          const placeName = r.namedetails?.name || r.name || ''
+          const street = [r.address?.house_number, r.address?.road].filter(Boolean).join(' ')
+          const city = r.address?.city || r.address?.town || r.address?.village || r.address?.county || ''
+          const state = r.address?.state || ''
+          const short = placeName || street || r.display_name.split(',')[0]
+          const detail = [street, city, state].filter(Boolean).join(', ')
+          return {
+            label: r.display_name,
+            short,
+            detail,
+            lat: parseFloat(r.lat),
+            lng: parseFloat(r.lon),
+          }
+        }))
       } catch { setItems([]) }
     }, 300)
   }, [])
@@ -193,10 +201,10 @@ function AddressInput({ id, label, placeholder, resolved, onResolve, onClear, sh
                 className="px-4 py-3 cursor-pointer hover:bg-stone-50 active:bg-stone-100 border-b border-stone-100 last:border-0"
               >
                 <div className="font-medium text-stone-800 text-sm truncate">
-                  {item.short || item.label.split(',')[0]}
+                  {item.short}
                 </div>
                 <div className="text-xs text-stone-500 truncate mt-0.5">
-                  {item.label.split(',').slice(1, 3).join(',').trim()}
+                  {item.detail}
                 </div>
               </li>
             ))}
